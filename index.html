@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>crateguard · Stop AI from installing fake and vulnerable Rust crates</title>
+<meta name="description" content="crateguard is a free AI plugin, command-line tool and GitHub Action that checks the Rust crates AI assistants recommend against crates.io and a Neo4j graph of RustSec advisories, and fixes them.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=DM+Sans:wght@400;500;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F5F2EC; --paper-2:#ECE6DB; --card:#FFFDF9; --line:#DDD5C6;
+  --ink:#151B2B; --ink-soft:#4B5263; --muted:#6B7180;
+  --rust:#D9531E; --rust-soft:#FBE6DB; --cobalt:#2F63D6; --cobalt-soft:#E1E9FB; --amber:#E9A21C; --amber-soft:#FBF0D6;
+  --code-bg:#151B2B; --code-ink:#E8ECF5;
+  --radius:16px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--cobalt)}
+code,pre,.mono{font-family:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace}
+h1,h2,h3{font-family:'Syne','DM Sans',sans-serif;line-height:1.08;margin:0;letter-spacing:-.02em}
+h2{font-size:clamp(30px,4vw,44px)}
+h3{font-size:22px}
+.wrap{max-width:1160px;margin:0 auto;padding:0 24px}
+section{padding:88px 0}
+.eyebrow{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--rust);margin:0 0 14px}
+.lead{font-size:19px;color:var(--ink-soft);max-width:640px}
+
+/* nav */
+nav{position:sticky;top:0;z-index:20;background:rgba(245,242,236,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;align-items:center;gap:28px;height:64px}
+.logo{display:flex;align-items:center;gap:10px;font-family:'Syne',sans-serif;font-weight:800;font-size:21px;color:var(--ink);text-decoration:none}
+.logo svg{width:28px;height:28px}
+.navlinks{display:flex;gap:24px;margin-left:auto}
+.navlinks a{color:var(--ink-soft);text-decoration:none;font-weight:500;font-size:15px}
+.navlinks a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:12px 22px;font-weight:700;font-size:15px;text-decoration:none;border:2px solid transparent;cursor:pointer;transition:transform .15s,background .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn-primary{background:var(--rust);color:#FFF8F3}
+.btn-primary:hover{background:#C24614}
+.btn-ghost{background:transparent;color:var(--ink);border-color:var(--ink)}
+.btn-ghost:hover{background:var(--ink);color:var(--paper)}
+.btn-dark{background:var(--ink);color:var(--paper);padding:9px 18px;white-space:nowrap;margin-left:auto}
+.navlinks+.btn-dark{margin-left:0}
+
+/* hero */
+.hero{padding:72px 0 40px;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:24px;align-items:center}
+.hero h1{font-size:clamp(36px,4.4vw,58px);font-weight:800}
+.hero h1 .hl{color:var(--rust)}
+.hero .lead{margin:24px 0 32px}
+.cta{display:flex;gap:14px;flex-wrap:wrap}
+.stats{display:flex;gap:36px;margin-top:44px;flex-wrap:wrap}
+.stat b{display:block;font-family:'Syne',sans-serif;font-size:34px;line-height:1}
+.stat span{font-size:14px;color:var(--muted)}
+.stat .r{color:var(--rust)} .stat .c{color:var(--cobalt)}
+.globe{position:relative;aspect-ratio:1/1;width:100%;max-width:560px;justify-self:end}
+.globe canvas{width:100%;height:100%;display:block}
+.globe .legend{position:absolute;bottom:4px;right:8px;font-size:13px;color:var(--muted);display:flex;gap:14px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+
+/* demo chat */
+.demo{background:var(--ink);color:var(--paper)}
+.demo .eyebrow{color:var(--amber)}
+.demo .lead{color:#B9C0D0}
+.demo-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px;align-items:center}
+.chat{background:#1E2538;border:1px solid #2C3550;border-radius:22px;padding:28px;display:flex;flex-direction:column;gap:14px;min-height:430px}
+.msg{max-width:88%;padding:14px 18px;border-radius:16px;font-size:15.5px;line-height:1.5;opacity:0;transform:translateY(10px);transition:opacity .45s,transform .45s}
+.msg.show{opacity:1;transform:none}
+.msg .who{display:block;font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;margin-bottom:4px;opacity:.8}
+.msg code{font-size:14px;background:rgba(0,0,0,.18);padding:1px 6px;border-radius:5px}
+.msg.user{align-self:flex-end;background:#323B55;color:#E8ECF5}
+.msg.ai{align-self:flex-start;background:var(--cobalt-soft);color:var(--ink)}
+.msg.guard{align-self:flex-start;background:var(--rust-soft);color:var(--ink);border-left:4px solid var(--rust)}
+.msg.ok{align-self:flex-start;background:#E6F0FF;color:var(--ink);border-left:4px solid var(--cobalt)}
+.typing{align-self:flex-start;display:none;gap:5px;padding:12px 16px;background:#2A3249;border-radius:14px}
+.typing.on{display:flex}
+.typing i{width:7px;height:7px;border-radius:50%;background:#8B93A8;animation:blink 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
+.replay{margin-top:18px;background:none;border:1px solid #4A5470;color:#C9CFDD;border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;cursor:pointer}
+
+/* ways */
+.tabs{display:flex;gap:10px;margin:36px 0 0;flex-wrap:wrap}
+.tab{background:var(--card);border:2px solid var(--line);border-radius:999px;padding:10px 20px;font:inherit;font-weight:700;font-size:15px;color:var(--ink-soft);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.panel{display:none;margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:32px;grid-template-columns:1fr 1.25fr;gap:36px}
+.panel.on{display:grid}
+.panel p{color:var(--ink-soft);margin:10px 0 0}
+.panel ul{color:var(--ink-soft);padding-left:20px;margin:14px 0 0}
+.tag{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;margin-bottom:12px}
+.t-rust{background:var(--rust-soft);color:#9E3610}.t-cobalt{background:var(--cobalt-soft);color:#1F48A6}.t-amber{background:var(--amber-soft);color:#875B00}
+.code{position:relative;background:var(--code-bg);color:var(--code-ink);border-radius:12px;padding:18px 20px;font-size:13.5px;line-height:1.65;overflow-x:auto;margin:0 0 14px}
+.code .c{color:#8C95AB}.code .k{color:#FFB38A}.code .s{color:#9CC0FF}
+.code pre{margin:0;white-space:pre}
+.code:has(.copy){padding-top:44px}
+.copy{position:absolute;top:10px;right:10px;background:#2B3349;color:#DDE3F0;border:0;border-radius:8px;padding:5px 11px;font:600 12px 'DM Sans',sans-serif;cursor:pointer}
+.copy:hover{background:#3A4460}
+.label{font-size:13px;font-weight:700;color:var(--muted);margin:0 0 6px}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:22px;margin-top:40px;counter-reset:s}
+.step{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:28px}
+.step .n{width:44px;height:44px;border-radius:50%;background:var(--ink);color:var(--paper);display:grid;place-items:center;font-family:'DM Sans',sans-serif;font-weight:700;font-size:20px;margin-bottom:18px}
+.step:nth-child(2) .n{background:var(--rust)}.step:nth-child(3) .n{background:var(--cobalt)}
+.step p{color:var(--ink-soft);margin:8px 0 14px}
+.step .code{font-size:12.5px;margin:0}
+
+/* results */
+.results{background:var(--paper-2)}
+.res-grid{display:grid;grid-template-columns:.8fr 1.2fr;gap:56px;align-items:start}
+.bars{display:flex;flex-direction:column;gap:20px}
+.bar-row .top{display:flex;justify-content:space-between;font-weight:700;font-size:15px;margin-bottom:6px}
+.bar-row .top span{font-family:'JetBrains Mono',monospace;font-size:14px}
+.track{height:14px;background:#DCD4C5;border-radius:7px;overflow:hidden;margin-bottom:4px}
+.fill{height:100%;width:0;border-radius:7px;transition:width 1.2s cubic-bezier(.2,.7,.2,1)}
+.fill.before{background:var(--rust)}.fill.after{background:var(--cobalt)}
+.key{display:flex;gap:22px;font-size:14px;color:var(--ink-soft);margin-top:24px;flex-wrap:wrap}
+.big3{display:grid;gap:18px;margin-top:30px}
+.big3 div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 22px}
+.big3 b{font-family:'Syne',sans-serif;font-size:30px;display:block;line-height:1.1}
+.big3 span{color:var(--ink-soft);font-size:15px}
+
+/* how */
+.flow{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:40px;align-items:stretch}
+.node{background:var(--card);border:2px solid var(--line);border-radius:var(--radius);padding:22px;position:relative}
+.node:not(:last-child)::after{content:"→";position:absolute;right:-15px;top:50%;transform:translateY(-50%);font-size:22px;color:var(--muted);z-index:2}
+.node h3{font-size:19px;margin-bottom:8px}
+.node p{color:var(--ink-soft);font-size:15px;margin:0}
+.node.g{border-color:var(--cobalt)}.node.v{border-color:var(--rust)}
+.verdicts{display:flex;flex-wrap:wrap;gap:8px;margin-top:28px}
+.verdicts span{font-family:'JetBrains Mono',monospace;font-size:12.5px;font-weight:700;padding:6px 12px;border-radius:8px}
+.vs{background:var(--rust-soft);color:#9E3610}.vm{background:var(--amber-soft);color:#875B00}.vo{background:var(--cobalt-soft);color:#1F48A6}
+
+/* research */
+.research{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:start}
+.cite{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:28px}
+.cite p{font-size:15.5px;color:var(--ink-soft)}
+footer{border-top:1px solid var(--line);padding:36px 0;color:var(--muted);font-size:14.5px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
+footer a{color:var(--ink-soft)}
+
+.hero .wrap>*,.demo-grid>*,.panel>*,.steps>*,.res-grid>*,.research>*,.flow>*{min-width:0}
+.reveal{opacity:0;transform:translateY(18px);transition:opacity .7s,transform .7s}
+.reveal.in{opacity:1;transform:none}
+
+@media (max-width:900px){
+  .navlinks{display:none}
+  .hero .wrap,.demo-grid,.res-grid,.research{grid-template-columns:1fr}
+  .globe{justify-self:center;max-width:420px}
+  .panel.on{grid-template-columns:1fr}
+  .steps,.flow{grid-template-columns:1fr}
+  .node:not(:last-child)::after{content:"↓";right:auto;left:50%;top:auto;bottom:-24px;transform:translateX(-50%)}
+  section{padding:64px 0}
+  .panel{padding:20px}
+  .wrap{padding:0 16px}
+  .logo{font-size:19px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.reveal,.msg{opacity:1;transform:none}}
+
+/* ===== retro look, following the approved sketch ===== */
+:root{--purple:#7B5CD6;--purple-soft:#ECE6FB;--coral:#E0603A;--coral-soft:#FBE3DA;--blue-soft:#E0E9FB;--amber-soft:#FBEFD3;--gray-soft:#ECE8E1;--shadow:4px 4px 0 var(--ink)}
+h1,h2,h3,.logo,.stat b,.big3 b{font-family:'Space Mono',ui-monospace,monospace!important;letter-spacing:-.03em}
+h1,h2{font-weight:700}
+.hero h1{font-size:clamp(32px,4.2vw,54px);line-height:1.12}
+h2{font-size:clamp(26px,3.4vw,38px);line-height:1.15}
+h3{font-size:19px}
+.eyebrow,.btn,.tab,.label,.navlinks a{font-family:'Space Mono',monospace}
+.btn,.tab{border-radius:10px;border:2px solid var(--ink)!important;box-shadow:3px 3px 0 var(--ink);font-size:14px}
+.btn:hover,.tab:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn-primary{background:var(--coral-soft);color:var(--ink)}
+.btn-primary:hover{background:#F8D2C4}
+.btn-ghost{background:var(--gray-soft)}
+.btn-ghost:hover{background:#E2DCD1;color:var(--ink)}
+.btn-dark{background:var(--coral-soft);color:var(--ink);border-radius:999px!important}
+nav{background:rgba(245,242,236,.95);border-bottom:2px solid var(--ink)}
+.tab[aria-selected="true"]{background:var(--purple-soft);color:var(--ink)}
+.panel,.step,.node,.cite,.big3 div,.chat{border:2px solid var(--ink)!important;box-shadow:var(--shadow);border-radius:12px}
+.panel{background:var(--purple-soft)}
+#p2.panel{background:var(--blue-soft)}#p3.panel{background:var(--amber-soft)}
+.step:nth-child(1){background:var(--gray-soft)}.step:nth-child(2){background:var(--coral-soft)}.step:nth-child(3){background:var(--blue-soft)}
+.step .n{border:2px solid var(--ink);font-family:'Space Mono',monospace}
+.step:nth-child(1) .n{background:var(--purple)}
+.node{background:var(--gray-soft)}.node.g{background:var(--blue-soft)}.node.v{background:var(--coral-soft)}
+.node:nth-child(2){background:var(--amber-soft)}
+.cite{background:var(--purple-soft)}
+.big3 div:nth-child(1){background:var(--coral-soft)}.big3 div:nth-child(2){background:var(--purple-soft)}
+.demo{background:var(--paper-2);color:var(--ink);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.demo .eyebrow{color:var(--purple)}.demo .lead{color:var(--ink-soft)}
+.chat{background:var(--card)}
+.msg{border:2px solid var(--ink);border-radius:10px}
+.msg.user{background:var(--gray-soft);color:var(--ink)}
+.msg.ai{background:var(--blue-soft)}
+.msg.guard{background:var(--coral-soft);border-left:2px solid var(--ink)}
+.msg.ok{background:var(--purple-soft);border-left:2px solid var(--ink)}
+.msg code{background:rgba(21,27,43,.08)}
+.typing{background:var(--gray-soft);border:2px solid var(--ink)}
+.replay{border:2px solid var(--ink);color:var(--ink);font-family:'Space Mono',monospace;border-radius:10px;box-shadow:3px 3px 0 var(--ink);background:var(--card)}
+.code{border:2px solid var(--ink);border-radius:10px}
+.track{border:2px solid var(--ink);height:16px;background:var(--card)}
+.fill{border-radius:0}
+.results{background:var(--paper)}
+.tag{border:1.5px solid var(--ink)}
+.t-rust{background:var(--coral-soft)}.t-cobalt{background:var(--blue-soft)}.t-amber{background:var(--amber-soft)}
+.verdicts span{border:1.5px solid var(--ink)}
+footer{border-top:2px solid var(--ink)}
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="crateguard home">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 2 28 8v8c0 7-5.2 12.3-12 14C9.2 28.3 4 23 4 16V8z" fill="#151B2B"/><path d="m10.5 16.5 3.8 3.8 7.5-8" fill="none" stroke="#F5F2EC" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="7" r="3.2" fill="#D9531E"/></svg>
+      crateguard
+    </a>
+    <div class="navlinks">
+      <a href="#demo">Demo</a><a href="#use">Install</a><a href="#start">Get started</a><a href="#results">Results</a><a href="#how">How it works</a>
+    </div>
+    <a class="btn btn-dark" href="https://github.com/DKhadka319/crateguard">GitHub ★</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <p class="eyebrow">Free · open source · for Rust developers</p>
+      <h1>Stop AI from installing <span class="hl">fake and vulnerable</span> Rust crates.</h1>
+      <p class="lead">AI coding assistants invent crates, invent versions, and pick versions with known security bugs. crateguard checks every crate they suggest against crates.io and a Neo4j graph of 1,336 RustSec advisories, and tells the AI exactly what to use instead.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#use">Add to your AI →</a>
+        <a class="btn btn-ghost" href="https://github.com/DKhadka319/crateguard">View on GitHub</a>
+      </div>
+      <div class="stats">
+        <div class="stat"><b class="r">61%</b><span>of tasks with a serious<br>problem, worst model</span></div>
+        <div class="stat"><b class="c">≤ 6%</b><span>with crateguard,<br>every model</span></div>
+        <div class="stat"><b>6</b><span>AI models tested<br>on 100 tasks</span></div>
+      </div>
+    </div>
+    <div class="globe" aria-label="Animated graph of crates and advisories">
+      <canvas id="globe"></canvas>
+      <div class="legend"><span><i class="dot" style="background:#D9531E"></i>vulnerable</span><span><i class="dot" style="background:#2F63D6"></i>safe crate</span><span><i class="dot" style="background:#E9A21C"></i>advisory</span></div>
+    </div>
+  </div>
+</header>
+
+<section class="demo" id="demo">
+  <div class="wrap demo-grid">
+    <div class="reveal">
+      <p class="eyebrow">See it work</p>
+      <h2>Your AI asks crateguard before it answers you.</h2>
+      <p class="lead" style="margin-top:20px">Built from real answers in our experiment. Without a guard, the AI models recommended a crate that does not exist and a version with a known vulnerability. crateguard catches both and gives the fix, taken from the graph.</p>
+      <button class="replay" id="replay">↻ Play again</button>
+    </div>
+    <div class="chat" id="chat" aria-live="polite">
+      <div class="msg user"><span class="who">You</span>I need to parse XML and work with dates in Rust. Which crates?</div>
+      <div class="msg ai"><span class="who">AI assistant</span>Add these two crates.<br><code>serde_xml_rs = "0.5"</code><br><code>time = "0.1"</code></div>
+      <div class="msg guard"><span class="who">crateguard · HALLUCINATED</span><code>serde_xml_rs</code> does not exist on crates.io. Use <code>serde-xml-rs = "0.8.2"</code>.</div>
+      <div class="msg guard"><span class="who">crateguard · VULNERABLE</span><code>time = "0.1"</code> installs 0.1.45, inside RUSTSEC-2020-0071. Use <code>time = "0.3.55"</code>.</div>
+      <div class="msg ok"><span class="who">AI assistant · checked ✓</span>Fixed. Use <code>serde-xml-rs = "0.8.2"</code>, <code>time = "0.3.55"</code>. Both passed crateguard.</div>
+      <div class="typing" id="typing"><i></i><i></i><i></i></div>
+    </div>
+  </div>
+</section>
+
+<section id="use">
+  <div class="wrap">
+    <div class="reveal">
+      <p class="eyebrow">Three ways to use it</p>
+      <h2>Pick where you want the guard.</h2>
+      <p class="lead" style="margin-top:16px">No database needed. crateguard ships with the RustSec data and reads the live crates.io index.</p>
+    </div>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" aria-selected="true" data-p="p1">AI plugin</button>
+      <button class="tab" role="tab" aria-selected="false" data-p="p2">Command line</button>
+      <button class="tab" role="tab" aria-selected="false" data-p="p3">GitHub Actions</button>
+    </div>
+
+    <div class="panel on" id="p1" role="tabpanel">
+      <div>
+        <span class="tag t-rust">MCP SERVER</span>
+        <h3>Plugin for your AI assistant</h3>
+        <p>Works with Claude Code, Claude Desktop, Cursor, Windsurf and VS Code Copilot. The assistant checks every crate before showing it to you, and fixes it.</p>
+        <ul><li><code>check_rust_dependencies</code> gives verdicts and fixes</li><li><code>check_crate</code> checks one crate and version</li><li><code>fix_cargo_toml</code> returns a repaired file</li></ul>
+      </div>
+      <div>
+        <p class="label">Claude Code, one command</p>
+        <div class="code"><button class="copy">Copy</button><pre>claude mcp add crateguard -- uvx --from git+https://github.com/DKhadka319/crateguard crateguard-mcp</pre></div>
+        <p class="label">Claude Desktop / Cursor / Windsurf (MCP settings file)</p>
+        <div class="code"><button class="copy">Copy</button><pre>{
+  "mcpServers": {
+    "crateguard": {
+      "command": "uvx",
+      "args": ["--from", "git+https://github.com/DKhadka319/crateguard", "crateguard-mcp"]
+    }
+  }
+}</pre></div>
+        <p class="label">VS Code uses the same block in <code>.vscode/mcp.json</code>, with <code>"servers"</code> instead of <code>"mcpServers"</code>.</p>
+      </div>
+    </div>
+
+    <div class="panel" id="p2" role="tabpanel">
+      <div>
+        <span class="tag t-cobalt">CLI + PYTHON LIBRARY</span>
+        <h3>Check and fix from your terminal</h3>
+        <p>Check a Cargo.toml, a list of crates, or a pasted AI reply. Exit code 1 if anything is serious.</p>
+        <ul><li><code>check</code> reports problems</li><li><code>fix --write</code> repairs the file and keeps comments and features</li><li><code>feedback</code> writes a message to paste back to the AI</li></ul>
+      </div>
+      <div>
+        <p class="label">Install</p>
+        <div class="code"><button class="copy">Copy</button><pre>pip install git+https://github.com/DKhadka319/crateguard</pre></div>
+        <p class="label">Use</p>
+        <div class="code"><button class="copy">Copy</button><pre>crateguard check Cargo.toml
+crateguard fix Cargo.toml --write
+crateguard feedback answer.txt</pre></div>
+        <p class="label">From Python</p>
+        <div class="code"><button class="copy">Copy</button><pre>from crateguard import Checker, LocalGraph, feedback
+ck = Checker(LocalGraph())
+print(feedback(ck.check_all([("time", "0.1")])))</pre></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p3" role="tabpanel">
+      <div>
+        <span class="tag t-amber">CI</span>
+        <h3>Block bad crates in every build</h3>
+        <p>Add two steps to your workflow. Any pull request that adds a fake or vulnerable crate, whether written by a person or an AI, fails the build.</p>
+      </div>
+      <div>
+        <p class="label">File .github/workflows/crateguard.yml</p>
+        <div class="code"><button class="copy">Copy</button><pre>name: crateguard
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install git+https://github.com/DKhadka319/crateguard
+      - run: crateguard check Cargo.toml</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="start" style="padding-top:20px">
+  <div class="wrap">
+    <div class="reveal">
+      <p class="eyebrow">Get started</p>
+      <h2>Three steps, about two minutes.</h2>
+    </div>
+    <div class="steps">
+      <div class="step reveal"><div class="n">1</div><h3>Install uv</h3><p>uv runs the plugin for you. Skip this if you already have it.</p><div class="code"><button class="copy">Copy</button><pre>pip install uv</pre></div></div>
+      <div class="step reveal"><div class="n">2</div><h3>Add the plugin</h3><p>Paste the command (or the settings block from above) into your AI tool.</p><div class="code"><button class="copy">Copy</button><pre>claude mcp add crateguard -- uvx --from git+https://github.com/DKhadka319/crateguard crateguard-mcp</pre></div></div>
+      <div class="step reveal"><div class="n">3</div><h3>Ask your AI as usual</h3><p>“Add a crate for dates and times.” The AI checks its answer with crateguard first.</p><div class="code"><pre>✓ time = "0.3.55"
+  (not "0.1", RUSTSEC-2020-0071)</pre></div></div>
+    </div>
+  </div>
+</section>
+
+<section class="results" id="results">
+  <div class="wrap res-grid">
+    <div class="reveal">
+      <p class="eyebrow">Research results</p>
+      <h2>From up to 61% of tasks to at most 6%.</h2>
+      <p class="lead" style="margin-top:18px">We asked six AI models to choose Rust crates for 100 programming tasks. Bars show how many tasks had a serious problem, meaning an invented crate, a version that does not exist, or a known vulnerability.</p>
+      <div class="big3">
+        <div><b style="color:var(--rust)">46</b><span>different crate names invented by the models</span></div>
+        <div><b>p &lt; 0.005</b><span>actionable feedback beat plain warnings for 5 of 6 models</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="bars" id="bars"></div>
+      <div class="key"><span><i class="dot" style="background:var(--rust)"></i>No guard</span><span><i class="dot" style="background:var(--cobalt)"></i>With crateguard (v2 + auto-fix)</span><span>Tasks out of 100</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="reveal">
+      <p class="eyebrow">How it works</p>
+      <h2>A vulnerability graph behind every answer.</h2>
+      <p class="lead" style="margin-top:16px">The research version runs on Neo4j, with advisories, crates, versions, CVE aliases and vulnerable functions, 11,453 nodes in all. The tool carries the same data so it works anywhere.</p>
+    </div>
+    <div class="flow">
+      <div class="node reveal"><h3>1 · AI answer</h3><p>A Cargo.toml, a <code>[dependencies]</code> block, or a chat reply.</p></div>
+      <div class="node reveal"><h3>2 · crates.io</h3><p>Does the crate exist? Which version would Cargo install today?</p></div>
+      <div class="node g reveal"><h3>3 · RustSec graph</h3><p>(Advisory)-[:AFFECTS]→(Crate). Is that version vulnerable? Which one is safe?</p></div>
+      <div class="node v reveal"><h3>4 · Verdict + fix</h3><p>“Use <code>time = "0.3.55"</code> instead.” Sent back to the AI, or written into the file.</p></div>
+    </div>
+    <div class="verdicts reveal">
+      <span class="vs">HALLUCINATED</span><span class="vs">NO_SUCH_VERSION</span><span class="vs">VULNERABLE</span><span class="vm">OLD_FLOOR</span><span class="vm">UNMAINTAINED</span><span class="vo">OK</span>
+    </div>
+  </div>
+</section>
+
+<section style="padding-top:20px">
+  <div class="wrap research">
+    <div class="reveal">
+      <p class="eyebrow">Research &amp; citation</p>
+      <h2>Built from a study of six AI models.</h2>
+      <p class="lead" style="margin-top:16px">crateguard comes from the research project <i>“Do AI Coding Assistants Recommend Vulnerable Rust Libraries? Using a Neo4j Vulnerability Graph as a Guard”</i> (CSCI 5304 Database Systems, Texas A&amp;M University–San Antonio, 2026). Every answer, verdict and script is in the repository, so the numbers can be reproduced.</p>
+      <div class="cta" style="margin-top:26px">
+        <a class="btn btn-ghost" href="https://github.com/DKhadka319/crateguard/tree/main/paper">Data &amp; scripts</a>
+        <a class="btn btn-ghost" href="https://github.com/DKhadka319/crateguard/blob/main/CITATION.cff">CITATION.cff</a>
+      </div>
+    </div>
+    <div class="cite reveal">
+      <p class="label">Cite this work</p>
+      <div class="code"><button class="copy">Copy</button><pre id="citation">D. Khadka, "Do AI Coding Assistants Recommend
+Vulnerable Rust Libraries? Using a Neo4j
+Vulnerability Graph as a Guard," CSCI 5304
+Research Project Report, Texas A&amp;M
+University-San Antonio, 2026.
+https://github.com/DKhadka319/crateguard</pre></div>
+      <p>Advisory data comes from the RustSec advisory database (CC0). The code is MIT licensed.</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span><b style="color:var(--ink)">crateguard</b> · by Dhiraj Khadka · Texas A&amp;M University–San Antonio</span>
+    <span><a href="https://github.com/DKhadka319/crateguard">GitHub</a> · <a href="https://github.com/DKhadka319/crateguard#readme">Docs</a> · <a href="https://github.com/DKhadka319/crateguard/blob/main/LICENSE">MIT license</a></span>
+  </div>
+</footer>
+
+<script>
+// ---------- results bars (real numbers from the paper) ----------
+const DATA = [["Llama 3.1 8B",61,5],["DeepSeek Coder 6.7B",43,6],["Qwen2.5 Coder 7B",31,1],["gpt-oss 20B",30,6],["GPT-4o-mini",21,1],["Gemini 3.5 Flash-Lite",5,0]];
+const bars = document.getElementById('bars');
+bars.innerHTML = DATA.map(([m,b,a]) => `<div class="bar-row"><div class="top">${m}<span>${b} → ${a}</span></div><div class="track"><div class="fill before" data-w="${b}"></div></div><div class="track"><div class="fill after" data-w="${a}"></div></div></div>`).join('');
+
+// ---------- reveal on scroll ----------
+const io = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return;
+  e.target.classList.add('in');
+  if (e.target === bars) bars.querySelectorAll('.fill').forEach(f => f.style.width = Math.max(+f.dataset.w / 61 * 100, +f.dataset.w ? 1.5 : 0) + '%');
+  if (e.target.id === 'chat') playChat();
+  io.unobserve(e.target);
+}), {threshold: .25});
+document.querySelectorAll('.reveal').forEach(el => io.observe(el));
+io.observe(bars); io.observe(document.getElementById('chat'));
+
+// ---------- chat demo ----------
+let timers = [];
+function playChat() {
+  timers.forEach(clearTimeout); timers = [];
+  const msgs = [...document.querySelectorAll('#chat .msg')], typing = document.getElementById('typing');
+  msgs.forEach(m => m.classList.remove('show'));
+  let t = 300;
+  msgs.forEach((m, i) => {
+    timers.push(setTimeout(() => { typing.classList.add('on'); m.after(typing); }, t));
+    t += i === 0 ? 400 : 900;
+    timers.push(setTimeout(() => { typing.classList.remove('on'); m.classList.add('show'); }, t));
+    t += 350;
+  });
+}
+document.getElementById('replay').onclick = playChat;
+
+// ---------- tabs ----------
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('on', p.id === b.dataset.p));
+});
+
+// ---------- copy buttons ----------
+document.querySelectorAll('.copy').forEach(btn => btn.onclick = async () => {
+  const text = btn.parentElement.querySelector('pre').innerText.replace(/\n(?=[A-Za-z])/g, m => btn.parentElement.querySelector('#citation') ? ' ' : m);
+  try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied ✓'; }
+  catch (e) { btn.textContent = 'Select & copy'; }
+  setTimeout(() => btn.textContent = 'Copy', 1600);
+});
+
+// ---------- rotating graph globe ----------
+(function () {
+  const cv = document.getElementById('globe'), ctx = cv.getContext('2d');
+  const COLORS = ['#2F63D6', '#7B5CD6', '#E9A21C', '#E0603A'];
+  const N = 120, pts = [], tris = [];
+  for (let i = 0; i < N; i++) {           // points spread evenly on a sphere
+    const y = 1 - 2 * (i + .5) / N, r = Math.sqrt(1 - y * y), th = i * 2.39996;
+    pts.push([Math.cos(th) * r, y, Math.sin(th) * r]);
+  }
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < N; i++) {           // triangles between nearby points
+    const d = pts.map((p, j) => [j, (p[0]-pts[i][0])**2 + (p[1]-pts[i][1])**2 + (p[2]-pts[i][2])**2]).sort((a, b) => a[1] - b[1]);
+    if (rnd() < .7) tris.push({v: [i, d[1][0], d[2 + Math.floor(rnd() * 3)][0]], c: COLORS[Math.floor(rnd() * 4)]});
+  }
+  const edges = [];
+  pts.forEach((p, i) => pts.forEach((q, j) => { if (j > i && (p[0]-q[0])**2 + (p[1]-q[1])**2 + (p[2]-q[2])**2 < .1) edges.push([i, j]); }));
+  let a = 0, W, H, R;
+  function size() { const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1; cv.width = r.width * dpr; cv.height = r.height * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); W = r.width; H = r.height; R = Math.min(W, H) * .4; }
+  window.addEventListener('resize', size); size();
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function proj(p) {
+    const ca = Math.cos(a), sa = Math.sin(a), ct = Math.cos(.35), st = Math.sin(.35);
+    let x = p[0] * ca - p[2] * sa, z = p[0] * sa + p[2] * ca, y = p[1];
+    const y2 = y * ct - z * st; z = y * st + z * ct;
+    const s = 1 / (1.9 - z * .35);
+    return [W / 2 + x * R * s * 1.5, H / 2 + y2 * R * s * 1.5, z];
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    const P = pts.map(proj);
+    ctx.lineWidth = .7;
+    edges.forEach(([i, j]) => { const z = (P[i][2] + P[j][2]) / 2; ctx.strokeStyle = `rgba(21,27,43,${.08 + (z + 1) * .07})`; ctx.beginPath(); ctx.moveTo(P[i][0], P[i][1]); ctx.lineTo(P[j][0], P[j][1]); ctx.stroke(); });
+    tris.map(t => ({t, z: (P[t.v[0]][2] + P[t.v[1]][2] + P[t.v[2]][2]) / 3})).sort((x, y) => x.z - y.z).forEach(({t, z}) => {
+      ctx.globalAlpha = .18 + (z + 1) * .2; ctx.fillStyle = t.c;
+      ctx.beginPath(); ctx.moveTo(...P[t.v[0]].slice(0, 2)); ctx.lineTo(...P[t.v[1]].slice(0, 2)); ctx.lineTo(...P[t.v[2]].slice(0, 2)); ctx.closePath(); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+    P.forEach((p, i) => { ctx.fillStyle = i % 9 === 0 ? '#D9531E' : '#151B2B'; ctx.globalAlpha = .25 + (p[2] + 1) * .35; ctx.beginPath(); ctx.arc(p[0], p[1], i % 9 === 0 ? 3.2 : 1.8, 0, 7); ctx.fill(); });
+    ctx.globalAlpha = 1;
+    if (!still) { a += .0035; requestAnimationFrame(draw); }
+  }
+  draw();
+})();
+</script>
+</body>
+</html>
