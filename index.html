@@ -207,6 +207,10 @@ nav{background:rgba(245,242,236,.95);border-bottom:2px solid var(--ink)}
 .t-rust{background:var(--coral-soft)}.t-cobalt{background:var(--blue-soft)}.t-amber{background:var(--amber-soft)}
 .verdicts span{border:1.5px solid var(--ink)}
 footer{border-top:2px solid var(--ink)}
+.tblist{display:grid;gap:12px;margin-top:28px}
+.tb{background:var(--card);border:2px solid var(--ink);border-radius:10px;box-shadow:4px 4px 0 var(--ink);padding:14px 18px}
+.tb summary{cursor:pointer;font-family:'Space Mono',monospace;font-weight:700;font-size:15px;color:var(--ink)}
+.tb p{margin:10px 0 0;color:var(--ink-soft);font-size:16px}
 </style>
 </head>
 <body>
@@ -218,7 +222,7 @@ footer{border-top:2px solid var(--ink)}
       crateguard
     </a>
     <div class="navlinks">
-      <a href="#demo">Demo</a><a href="#use">Install</a><a href="#start">Get started</a><a href="#results">Results</a><a href="#how">How it works</a>
+      <a href="#demo">Demo</a><a href="#use">Install</a><a href="#start">Get started</a><a href="#help">Help</a><a href="#results">Results</a><a href="#how">How it works</a>
     </div>
     <a class="btn btn-dark" href="https://github.com/DKhadka319/crateguard">GitHub ★</a>
   </div>
@@ -287,18 +291,20 @@ footer{border-top:2px solid var(--ink)}
         <ul><li><code>check_rust_dependencies</code> gives verdicts and fixes</li><li><code>check_crate</code> checks one crate and version</li><li><code>fix_cargo_toml</code> returns a repaired file</li></ul>
       </div>
       <div>
-        <p class="label">Claude Code, one command</p>
-        <div class="code"><button class="copy">Copy</button><pre>claude mcp add crateguard -- uvx --from git+https://github.com/DKhadka319/crateguard crateguard-mcp</pre></div>
-        <p class="label">Claude Desktop / Cursor / Windsurf (MCP settings file)</p>
-        <div class="code"><button class="copy">Copy</button><pre>{
-  "mcpServers": {
-    "crateguard": {
-      "command": "uvx",
-      "args": ["--from", "git+https://github.com/DKhadka319/crateguard", "crateguard-mcp"]
-    }
-  }
+        <p class="label">1. Install it. In your terminal (PowerShell on Windows, Terminal on Mac). On Mac type python3 instead of python</p>
+        <div class="code"><button class="copy">Copy</button><pre>python -m pip install git+https://github.com/DKhadka319/crateguard</pre></div>
+        <p class="label">2. Claude app. Open Settings, then Developer, then Edit Config, and open claude_desktop_config.json in Notepad (Mac, TextEdit)</p>
+        <p class="label">3. Click just after the very first { in the file, press Enter, and paste this line there. Never above the {</p>
+        <div class="code"><button class="copy">Copy</button><pre>  "mcpServers": { "crateguard": { "command": "python", "args": ["-m", "crateguard.mcp_server"] } },</pre></div>
+        <p class="label">The top of your file then looks like this. Everything else stays below</p>
+        <div class="code"><pre>{
+  "mcpServers": { "crateguard": { ... } },
+  "preferences": { ... }
 }</pre></div>
-        <p class="label">VS Code uses the same block in <code>.vscode/mcp.json</code>, with <code>"servers"</code> instead of <code>"mcpServers"</code>.</p>
+        <p class="label">On Mac, put the full Python path in "command". Get it by typing this in Terminal</p>
+        <div class="code"><button class="copy">Copy</button><pre>python3 -c "import sys; print(sys.executable)"</pre></div>
+        <p class="label">4. Save, fully quit Claude, open it again, and ask in a new chat. Click Allow the first time</p>
+        <p class="label">Cursor and Windsurf use the same entry under "mcpServers". VS Code uses it in <code>.vscode/mcp.json</code> under <code>"servers"</code>. Claude Code users type <code>claude mcp add crateguard -- python -m crateguard.mcp_server</code></p>
       </div>
     </div>
 
@@ -310,12 +316,14 @@ footer{border-top:2px solid var(--ink)}
         <ul><li><code>check</code> reports problems</li><li><code>fix --write</code> repairs the file and keeps comments and features</li><li><code>feedback</code> writes a message to paste back to the AI</li></ul>
       </div>
       <div>
-        <p class="label">Install</p>
-        <div class="code"><button class="copy">Copy</button><pre>pip install git+https://github.com/DKhadka319/crateguard</pre></div>
-        <p class="label">Use</p>
-        <div class="code"><button class="copy">Copy</button><pre>crateguard check Cargo.toml
-crateguard fix Cargo.toml --write
-crateguard feedback answer.txt</pre></div>
+        <p class="label">Install. In your terminal (PowerShell on Windows, Terminal on Mac). On Mac type python3 instead of python</p>
+        <div class="code"><button class="copy">Copy</button><pre>python -m pip install git+https://github.com/DKhadka319/crateguard</pre></div>
+        <p class="label">Quick test, no file needed</p>
+        <div class="code"><button class="copy">Copy</button><pre><code>python -m crateguard.cli</code> check --dep time=0.1 --dep serde_xml_rs=0.6 --dep serde=1</pre></div>
+        <p class="label">In your Rust project folder. Check, fix, then check again</p>
+        <div class="code"><button class="copy">Copy</button><pre><code>python -m crateguard.cli</code> check Cargo.toml
+<code>python -m crateguard.cli</code> fix Cargo.toml --write
+<code>python -m crateguard.cli</code> check Cargo.toml</pre></div>
         <p class="label">From Python</p>
         <div class="code"><button class="copy">Copy</button><pre>from crateguard import Checker, LocalGraph, feedback
 ck = Checker(LocalGraph())
@@ -351,13 +359,39 @@ jobs:
   <div class="wrap">
     <div class="reveal">
       <p class="eyebrow">Get started</p>
-      <h2>Three steps, about two minutes.</h2>
+      <h2>Three steps, about five minutes.</h2>
+      <p class="lead" style="margin-top:16px">You need <a href="https://www.python.org/downloads/">Python</a> (tick “Add python.exe to PATH” on Windows) and <a href="https://git-scm.com/downloads">Git</a> installed first.</p>
     </div>
     <div class="steps">
-      <div class="step reveal"><div class="n">1</div><h3>Install uv</h3><p>uv runs the plugin for you. Skip this if you already have it.</p><div class="code"><button class="copy">Copy</button><pre>pip install uv</pre></div></div>
-      <div class="step reveal"><div class="n">2</div><h3>Add the plugin</h3><p>Paste the command (or the settings block from above) into your AI tool.</p><div class="code"><button class="copy">Copy</button><pre>claude mcp add crateguard -- uvx --from git+https://github.com/DKhadka319/crateguard crateguard-mcp</pre></div></div>
-      <div class="step reveal"><div class="n">3</div><h3>Ask your AI as usual</h3><p>“Add a crate for dates and times.” The AI checks its answer with crateguard first.</p><div class="code"><pre>✓ time = "0.3.55"
+      <div class="step reveal"><div class="n">1</div><h3>Install crateguard</h3><p>Open a terminal. On Windows press the Windows key, type PowerShell, press Enter. On Mac press Cmd+Space, type Terminal, press Enter. Paste this and press Enter (Mac users type python3).</p><div class="code"><button class="copy">Copy</button><pre>python -m pip install git+https://github.com/DKhadka319/crateguard</pre></div></div>
+      <div class="step reveal"><div class="n">2</div><h3>Add the plugin</h3><p>In the Claude app open Settings, Developer, Edit Config. Paste the line from the AI plugin tab on a new line right after the first {. Save, then fully quit and reopen Claude.</p><div class="code"><pre>{
+  "mcpServers": { ... },
+  "preferences": { ... }
+}</pre></div></div>
+      <div class="step reveal"><div class="n">3</div><h3>Ask your AI as usual</h3><p>In a new chat ask, “Which Rust crates should I use to parse XML and dates? Check them with crateguard.” Click Allow the first time. It takes about 10 to 30 seconds.</p><div class="code"><pre>✓ time = "0.3.55"
   (not "0.1", RUSTSEC-2020-0071)</pre></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="help" style="padding-top:20px">
+  <div class="wrap">
+    <div class="reveal">
+      <p class="eyebrow">Troubleshooting</p>
+      <h2>Saw an error? Find it here.</h2>
+      <p class="lead" style="margin-top:16px">Click a message to see what it means and how to fix it.</p>
+    </div>
+    <div class="tblist">
+      <details class="tb reveal"><summary>'crateguard' is not recognized (Windows) or command not found (Mac)</summary><p>crateguard is installed, but your computer does not know the short command. Use the <code>python -m crateguard.cli</code> form shown above (python3 on Mac). It always works.</p></details>
+      <details class="tb reveal"><summary>'claude' is not recognized</summary><p>That command is for Claude Code, a separate program. If you use the Claude app, skip it and edit the config file instead.</p></details>
+      <details class="tb reveal"><summary>'python' is not recognized</summary><p>Python is not installed, or “Add python.exe to PATH” was not ticked. Reinstall Python from python.org with that box ticked, then open a new PowerShell.</p></details>
+      <details class="tb reveal"><summary>crateguard cannot reach Neo4j</summary><p>An old copy of crateguard or an old Neo4j setting is on your computer. Run <code>python -m pip uninstall -y crateguard</code> until it says not installed, then install again. If it still happens, run <code>echo $env:CRATEGUARD_NEO4J_URI</code> (Mac, <code>echo $CRATEGUARD_NEO4J_URI</code>) and remove the setting if it prints a link.</p></details>
+      <details class="tb reveal"><summary>pip show says Version 0.1.0</summary><p>That is the old version. Uninstall it as above and install again. You need 0.2.0 or newer.</p></details>
+      <details class="tb reveal"><summary>externally-managed-environment (Mac)</summary><p>Your Python came from Homebrew. Install Python from python.org instead, or add <code>--user</code> to the install command.</p></details>
+      <details class="tb reveal"><summary>Red line in the Claude config file, or Claude says the config is invalid</summary><p>The new line is in the wrong place, usually above the first {. Move it to the line right after the {. If the file only had {}, remove the comma at the end of your line.</p></details>
+      <details class="tb reveal"><summary>Claude does not use crateguard</summary><p>Fully quit Claude and reopen it after saving. In Settings, Developer, crateguard should say running. Adding “check them with crateguard” to your question also helps.</p></details>
+      <details class="tb reveal"><summary>Claude seems stuck</summary><p>Look for a small box asking to allow crateguard and click Allow. A normal answer takes 10 to 30 seconds.</p></details>
+      <details class="tb reveal"><summary>cannot find the file 'Cargo.toml'</summary><p>You are not in your Rust project folder. Use cd to go to the folder that holds Cargo.toml.</p></details>
     </div>
   </div>
 </section>

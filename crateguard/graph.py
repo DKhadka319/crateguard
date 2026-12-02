@@ -37,7 +37,12 @@ class Graph:
         uri = uri or os.environ.get("CRATEGUARD_NEO4J_URI", "bolt://localhost:7687")
         user = user or os.environ.get("CRATEGUARD_NEO4J_USER", "neo4j")
         password = password if password is not None else os.environ.get("CRATEGUARD_NEO4J_PASSWORD", "")
-        from neo4j import GraphDatabase  # optional dependency: pip install crateguard[neo4j]
+        try:
+            from neo4j import GraphDatabase  # optional dependency: pip install crateguard[neo4j]
+        except ImportError:
+            raise RuntimeError("Neo4j mode was asked for (--neo4j or the CRATEGUARD_NEO4J_URI setting) but the neo4j "
+                               "package is not installed. To use the built-in data instead, remove the "
+                               "CRATEGUARD_NEO4J_URI setting and open a new terminal (see Troubleshooting in the README).")
         self.driver = GraphDatabase.driver(uri, auth=(user, password) if password else None)
         self.database = database
         self._cache = {}

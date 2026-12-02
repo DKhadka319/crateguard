@@ -53,9 +53,15 @@ def main(argv=None):
     except RuntimeError as e:
         print(f"crateguard: {e}", file=sys.stderr)
         return 2
+    except FileNotFoundError as e:
+        print(f"crateguard: cannot find the file '{e.filename}'. Go to the folder that holds your "
+              "Cargo.toml first (for example `cd my-project`), or give the full path.", file=sys.stderr)
+        return 2
     except Exception as e:
         if type(e).__name__ in ("ServiceUnavailable", "AuthError"):
-            print(f"crateguard: cannot reach Neo4j ({e}). Start it with `docker compose up -d`, then set "
+            print(f"crateguard: cannot reach Neo4j ({e}). If you did not mean to use Neo4j, an old "
+                  "CRATEGUARD_NEO4J_URI setting or an old crateguard install is on this computer (see Troubleshooting "
+                  "in the README). Otherwise start Neo4j with `docker compose up -d` and set "
                   "CRATEGUARD_NEO4J_URI / CRATEGUARD_NEO4J_PASSWORD.", file=sys.stderr)
             return 2
         raise
